@@ -1,447 +1,453 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Job Application Tracker</title>
-    
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-        .table-container::-webkit-scrollbar { height: 8px; }
-        .table-container::-webkit-scrollbar-track { background: #f1f5f9; }
-        .table-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Job Applications</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--fg:#16191d;--muted:#5f6670;--line:#e3e6ea;--accent:#2457d6;--accent-fg:#fff;
+  --s-prepared:#6b7280;--s-applied:#2457d6;--s-review:#7c4dcc;--s-interview:#b7791f;--s-offer:#15803d;
+  --s-accepted:#0f766e;--s-rejected:#c2410c;--s-withdrawn:#6b7280;--s-na:#9ca3af;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111315;--card:#1a1d20;--fg:#e8eaed;--muted:#9aa1a9;--line:#2b2f34;--accent:#6d93ff;--accent-fg:#0b0d10;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:12px}
+.bar h1{font-size:17px;margin:0;flex:1}
+main{max-width:1280px;margin:0 auto;padding:20px}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.danger{color:var(--s-rejected)}
+.btn:disabled{opacity:.5;cursor:default}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tools input[type=search]{flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tablewrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+td.num{color:var(--muted);font-variant-numeric:tabular-nums}
+td.date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.muted{color:var(--muted)}
+.role a{color:inherit}
+@media (max-width:760px){.hide-sm{display:none}}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:10;display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--card);z-index:11;
+  border-left:1px solid var(--line);transform:translateX(100%);transition:transform .18s ease;display:flex;flex-direction:column}
+.open .scrim{display:block}.open .drawer{transform:none}
+.drawer h2{font-size:16px;margin:0;padding:16px 20px;border-bottom:1px solid var(--line)}
+.form{padding:16px 20px;overflow:auto;flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.form label.full{grid-column:1/-1}
+.form input,.form select,.form textarea{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:14px}
+.form textarea{min-height:70px;resize:vertical}
+.actions{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+.actions .sp{flex:1}
+/* login, banners, toast */
+.center{max-width:520px;margin:8vh auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px}
+.center h2{margin-top:0}
+.center input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:4px 0 12px}
+.center ol{padding-left:20px;color:var(--muted)}
+.banner{background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner span{flex:1}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:8px;display:none;z-index:20;max-width:90vw}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgb(0 0 0 / .35)}
+dialog .row{display:flex;gap:10px;margin:10px 0}
+dialog label{flex:1;display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+dialog input{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+</style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body>
+<header><div class="bar">
+  <h1>📊 Job Applications</h1>
+  <span id="saving" class="muted"></span>
+  <button class="btn" id="btnEdit" hidden>Enable editing</button>
+  <button class="btn" id="btnLock" hidden title="Forget the key on this tab">🔒 Lock</button>
+</div></header>
 
-    <!-- Header & Navigation -->
-    <nav class="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <div class="bg-blue-600 p-2 rounded-lg"><i data-lucide="briefcase" class="text-white w-5 h-5"></i></div>
-                <h1 class="text-xl font-bold text-slate-900 hidden sm:block">JobTracker Pro</h1>
-            </div>
-            
-            <div class="flex items-center gap-3">
-                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
-                <button onclick="document.getElementById('importFile').click()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 border border-slate-300 shadow-sm">
-                    <i data-lucide="upload" class="w-4 h-4"></i> <span class="hidden sm:inline">Load Backup</span>
-                </button>
-                <button onclick="exportData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 border border-slate-300 shadow-sm">
-                    <i data-lucide="download" class="w-4 h-4"></i> <span class="hidden sm:inline">Save Backup</span>
-                </button>
+<main id="app"></main>
 
-                <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-sm ml-2">
-                    <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden sm:inline">Add Application</span>
-                </button>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Main Content -->
-    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        
-        <!-- KPI Metrics Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                <div class="bg-slate-100 p-3 rounded-full text-slate-600"><i data-lucide="layers" class="w-6 h-6"></i></div>
-                <div><p class="text-sm text-slate-500 font-medium">Total Applications</p><h3 id="kpi-total" class="text-2xl font-bold text-slate-900">0</h3></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                <div class="bg-blue-50 p-3 rounded-full text-blue-600"><i data-lucide="calendar" class="w-6 h-6"></i></div>
-                <div><p class="text-sm text-slate-500 font-medium">Interviews</p><h3 id="kpi-interviews" class="text-2xl font-bold text-slate-900">0</h3></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                <div class="bg-green-50 p-3 rounded-full text-green-600"><i data-lucide="award" class="w-6 h-6"></i></div>
-                <div><p class="text-sm text-slate-500 font-medium">Offers Received</p><h3 id="kpi-offers" class="text-2xl font-bold text-slate-900">0</h3></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                <div class="bg-red-50 p-3 rounded-full text-red-600"><i data-lucide="x-circle" class="w-6 h-6"></i></div>
-                <div><p class="text-sm text-slate-500 font-medium">Rejections</p><h3 id="kpi-rejections" class="text-2xl font-bold text-slate-900">0</h3></div>
-            </div>
-        </div>
-
-        <!-- Filters & Search -->
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
-            <div class="relative w-full sm:w-96">
-                <i data-lucide="search" class="absolute left-3 top-2.5 text-slate-400 w-5 h-5"></i>
-                <input type="text" id="searchInput" placeholder="Search by company or title..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
-            </div>
-            <div class="flex gap-4 w-full sm:w-auto">
-                <select id="stageFilter" class="w-full sm:w-48 border border-slate-300 rounded-lg px-4 py-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-                    <option value="All">All Stages</option>
-                    <option value="Applied">Applied</option>
-                    <option value="Phone Screen">Phone Screen</option>
-                    <option value="Technical Test">Technical Test</option>
-                    <option value="Interview">Interview</option>
-                    <option value="Offer">Offer</option>
-                    <option value="Rejected">Rejected</option>
-                </select>
-            </div>
-        </div>
-
-        <!-- Job Tracking Table -->
-        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-            <div class="overflow-x-auto table-container">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                            <th class="p-4 font-semibold w-1/3">Company & Role</th>
-                            <th class="p-4 font-semibold">Date Applied</th>
-                            <th class="p-4 font-semibold">Stage</th>
-                            <th class="p-4 font-semibold">Match</th>
-                            <th class="p-4 font-semibold">Requirements</th>
-                            <th class="p-4 font-semibold text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="jobTableBody" class="divide-y divide-slate-100 text-sm">
-                        <!-- Rows injected via JS -->
-                    </tbody>
-                </table>
-            </div>
-            <div id="emptyState" class="hidden flex flex-col items-center justify-center p-12 text-slate-500">
-                <i data-lucide="inbox" class="w-12 h-12 text-slate-300 mb-3"></i>
-                <p class="text-lg font-medium text-slate-700">No applications found</p>
-                <p class="text-sm mt-1">Add a new job application to start tracking.</p>
-            </div>
-        </div>
-    </main>
-
-    <!-- Modal for Job Application Form -->
-    <div id="jobModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto transform transition-all">
-            <div class="p-6 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
-                <h2 id="modalTitle" class="text-xl font-bold text-slate-800">Add New Application</h2>
-                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
-                    <i data-lucide="x" class="w-6 h-6"></i>
-                </button>
-            </div>
-            
-            <form id="jobForm" class="p-6 space-y-6">
-                <!-- Row 1: Basic Info -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Company Name *</label>
-                        <input type="text" id="companyName" required class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Job Title *</label>
-                        <input type="text" id="jobTitle" required class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-
-                <!-- Row 2: Tracking Info -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Job Board Link</label>
-                        <input type="url" id="jobLink" placeholder="https://" class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Date Applied *</label>
-                        <input type="date" id="dateApplied" required class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-
-                <!-- Row 3: Certifications & Referral -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Required Certifications</label>
-                        <input type="text" id="certifications" placeholder="e.g. PCAP, AWS CLF-C02, iSAQB" class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Referral / Internal Contact</label>
-                        <input type="text" id="referral" placeholder="e.g. John Doe" class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-
-                <!-- Row 4: Stage & Score -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Application Stage</label>
-                        <select id="stage" class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                            <option value="Applied">Applied</option>
-                            <option value="Phone Screen">Phone Screen</option>
-                            <option value="Technical Test">Technical Test</option>
-                            <option value="Interview">Interview</option>
-                            <option value="Offer">Offer</option>
-                            <option value="Rejected">Rejected</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Match Score (<span id="scoreVal">50</span>%)</label>
-                        <input type="range" id="matchScore" min="0" max="100" value="50" oninput="document.getElementById('scoreVal').innerText = this.value" class="w-full mt-2 accent-blue-600">
-                    </div>
-                </div>
-
-                <!-- Row 5: Checkboxes & Keywords -->
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-2">Submitted Documents</label>
-                    <div class="flex flex-wrap gap-4 mb-4">
-                        <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" value="Resume" class="doc-checkbox rounded text-blue-600 focus:ring-blue-500"> Resume</label>
-                        <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" value="Cover Letter" class="doc-checkbox rounded text-blue-600 focus:ring-blue-500"> Cover Letter</label>
-                        <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" value="Portfolio" class="doc-checkbox rounded text-blue-600 focus:ring-blue-500"> Portfolio</label>
-                    </div>
-
-                    <label class="block text-sm font-medium text-slate-700 mb-2">Additional Checks</label>
-                    <div class="flex flex-wrap gap-4 mb-4">
-                        <label class="flex items-center gap-2 text-sm text-slate-600 bg-purple-50 px-2 py-1 rounded border border-purple-100"><input type="checkbox" id="reqPR" class="rounded text-purple-600 focus:ring-purple-500"> PR / Valid Visa</label>
-                        <label class="flex items-center gap-2 text-sm text-slate-600 bg-yellow-50 px-2 py-1 rounded border border-yellow-100"><input type="checkbox" id="reqDL" class="rounded text-yellow-600 focus:ring-yellow-500"> Driver's License</label>
-                    </div>
-
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Job Description Keywords</label>
-                    <input type="text" id="keywords" placeholder="e.g. Python, Automation, Cloud (comma separated)" class="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                </div>
-                
-                <!-- Footer -->
-                <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors">Cancel</button>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors shadow-sm">Save Application</button>
-                </div>
-            </form>
-        </div>
+<div id="drawerRoot">
+  <div class="scrim" data-close></div>
+  <aside class="drawer" aria-label="Edit application">
+    <h2 id="drawerTitle">Application</h2>
+    <form class="form" id="form" autocomplete="off"></form>
+    <div class="actions">
+      <button class="btn danger" id="btnDelete" type="button">Delete</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" id="btnSave" type="button">Save</button>
     </div>
+  </aside>
+</div>
 
-    <!-- Application Logic -->
-    <script>
-        // State Management
-        let jobs = JSON.parse(localStorage.getItem('jobTrackerData')) || [];
-        let editingJobId = null; 
-        
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            renderDashboard();
-        });
+<dialog id="reportDlg">
+  <h3 style="margin-top:0">Nachweis für die Agentur für Arbeit</h3>
+  <p class="muted" style="margin:0">Lists every sent application (status beyond Prepared) in the period.</p>
+  <div class="row">
+    <label>Name<input id="rName"></label>
+    <label>Kundennummer<input id="rKd"></label>
+  </div>
+  <div class="row">
+    <label>From<input type="date" id="rFrom"></label>
+    <label>To<input type="date" id="rTo"></label>
+  </div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn" id="rCancel">Cancel</button>
+    <button class="btn" id="rCsv">Download CSV</button>
+    <button class="btn primary" id="rPrint">Open printable</button>
+  </div>
+</dialog>
 
-        // Modal Controls
-        const modal = document.getElementById('jobModal');
-        
-        function openModal() {
-            editingJobId = null;
-            document.getElementById('jobForm').reset();
-            document.getElementById('dateApplied').valueAsDate = new Date();
-            document.getElementById('scoreVal').innerText = "50";
-            document.getElementById('modalTitle').innerText = "Add New Application";
-            modal.classList.remove('hidden');
-        }
+<dialog id="tokDlg">
+  <h3 style="margin-top:0">Enable editing</h3>
+  <p class="muted">Reading only needs your passphrase. Saving needs a GitHub token, because GitHub only accepts commits from your account. It is stored on this device <b>encrypted with your passphrase</b>.</p>
+  <ol class="muted" style="padding-left:20px">
+    <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>.</li>
+    <li>Repository access: <b>Only select repositories</b> → <code>JobTracker</code>.</li>
+    <li>Permissions → Repository → <b>Contents: Read and write</b>. Generate, copy, paste below.</li>
+  </ol>
+  <label style="display:flex;flex-direction:column;gap:4px;font-size:12px" class="muted">Token<input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off" style="padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)"></label>
+  <p id="tokErr" style="color:var(--s-rejected)"></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn" id="tokForget">Forget saved token</button>
+    <button class="btn" id="tokCancel">Cancel</button>
+    <button class="btn primary" id="tokOk">Save token</button>
+  </div>
+</dialog>
 
-        function closeModal() {
-            modal.classList.add('hidden');
-        }
+<div id="toast"></div>
 
-        // Edit Job
-        function editJob(id) {
-            const jobToEdit = jobs.find(j => j.id === id);
-            if (!jobToEdit) return;
+<script>
+"use strict";
+// ---------------------------------------------------------------- constants
+const STORE_REPO = "JagabandhuPatro/JobTracker";          // public repo that serves this page
+const STORE_PATH = "data/applications.enc.json";          // AES-256-GCM, key = PBKDF2-SHA256(passphrase)
+const FIELDS = ["id","company","role","location","prepared_on","status","applied_on","applied_via","contact",
+                "last_update","job_id","url","folder","next_step","notes"];
+const STATUSES = ["Prepared","Applied","In Review","Interview","Offer","Accepted","Rejected","Withdrawn","Not Applied"];
+const ACTIVE = new Set(["Applied","In Review","Interview","Offer"]);
+const NOT_SENT = new Set(["Prepared","Not Applied"]);
+const VIA = ["Online","Email","Post","Phone","In person","Internal","Recruiter"];
+const SCOLOR = {"Prepared":"--s-prepared","Applied":"--s-applied","In Review":"--s-review","Interview":"--s-interview",
+  "Offer":"--s-offer","Accepted":"--s-accepted","Rejected":"--s-rejected","Withdrawn":"--s-withdrawn","Not Applied":"--s-na"};
+const RESULT_DE = {"Applied":"offen – keine Rückmeldung","In Review":"in Bearbeitung","Interview":"Einladung zum Vorstellungsgespräch",
+  "Offer":"Zusage / Angebot","Accepted":"Zusage angenommen","Rejected":"Absage","Withdrawn":"Bewerbung zurückgezogen"};
+const VIA_DE = {"Online":"Online-Bewerbung (Portal)","Email":"E-Mail","Post":"schriftlich (Post)","Phone":"telefonisch",
+  "In person":"persönlich","Internal":"interne Bewerbung","Recruiter":"über Personalvermittler","":"Online-Bewerbung (Portal)"};
+const OLD_KEY = "jobTrackerData"; // storage key of the previous localStorage-only tracker
 
-            editingJobId = id;
-            document.getElementById('modalTitle').innerText = "Edit Application";
-            
-            document.getElementById('companyName').value = jobToEdit.company;
-            document.getElementById('jobTitle').value = jobToEdit.title;
-            document.getElementById('jobLink').value = jobToEdit.link || '';
-            document.getElementById('dateApplied').value = jobToEdit.date;
-            document.getElementById('stage').value = jobToEdit.stage;
-            document.getElementById('matchScore').value = jobToEdit.match;
-            document.getElementById('scoreVal').innerText = jobToEdit.match;
-            document.getElementById('keywords').value = jobToEdit.keywords || '';
-            
-            document.getElementById('certifications').value = jobToEdit.certifications || '';
-            document.getElementById('referral').value = jobToEdit.referral || '';
-            document.getElementById('reqPR').checked = jobToEdit.pr || false;
-            document.getElementById('reqDL').checked = jobToEdit.dl || false;
+// ---------------------------------------------------------------- state
+const S = { token:null, key:null, salt:null, iter:600000, rows:[], sha:null, config:{}, filter:"All", q:"",
+            sort:{key:"prepared_on",dir:-1}, editing:null };
 
-            const checkboxes = document.querySelectorAll('.doc-checkbox');
-            checkboxes.forEach(cb => {
-                cb.checked = (jobToEdit.documents || []).includes(cb.value);
-            });
+// ---------------------------------------------------------------- helpers
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => new Date().toISOString().slice(0,10);
+const de = d => d ? d.split("-").reverse().join(".") : "";
+function toast(msg, ms=2600){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",ms); }
+const interviewed = r => ["Interview","Offer","Accepted"].includes(r.status) || /interview/i.test(r.notes);
 
-            modal.classList.remove('hidden');
-        }
+// ---- crypto (same format as scripts/track.py)
+const u8 = b => Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0));
+function b64u8(bytes){ let bin=""; for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000)); return btoa(bin); }
+async function deriveKey(pw,salt,iter){
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:iter},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function aesEncrypt(text){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},S.key,new TextEncoder().encode(text)));
+  return {iv:b64u8(iv),ct:b64u8(ct)};
+}
+async function aesDecrypt(iv,ct){ return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(iv)},S.key,u8(ct))); }
+function normalise(rows){
+  rows.sort((a,b)=>((a.prepared_on||"9999")<(b.prepared_on||"9999")?-1:(a.prepared_on||"9999")>(b.prepared_on||"9999")?1:0)||(a.company.toLowerCase()<b.company.toLowerCase()?-1:a.company.toLowerCase()>b.company.toLowerCase()?1:0));
+  return rows;
+}
 
-        // Submit Form
-        document.getElementById('jobForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            
-            const docs = Array.from(document.querySelectorAll('.doc-checkbox:checked')).map(cb => cb.value);
-            
-            const jobData = {
-                id: editingJobId ? editingJobId : Date.now().toString(),
-                company: document.getElementById('companyName').value,
-                title: document.getElementById('jobTitle').value,
-                link: document.getElementById('jobLink').value,
-                date: document.getElementById('dateApplied').value,
-                stage: document.getElementById('stage').value,
-                match: document.getElementById('matchScore').value,
-                documents: docs,
-                keywords: document.getElementById('keywords').value,
-                certifications: document.getElementById('certifications').value,
-                referral: document.getElementById('referral').value,
-                pr: document.getElementById('reqPR').checked,
-                dl: document.getElementById('reqDL').checked
-            };
+// ---------------------------------------------------------------- GitHub API
+async function gh(path, opts={}){
+  const headers={Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(opts.headers||{})};
+  if(S.token) headers.Authorization=`Bearer ${S.token}`;
+  const res = await fetch(`https://api.github.com/repos/${STORE_REPO}/${path}`, {...opts, cache:"no-store", headers});
+  if(!res.ok){ const e=new Error(`${res.status} ${(await res.json().catch(()=>({}))).message||res.statusText}`); e.status=res.status; throw e; }
+  return res.json();
+}
+async function fetchBlob(){
+  try{ const f=await gh(`contents/${STORE_PATH}?ref=main&t=${Date.now()}`); S.sha=f.sha; return JSON.parse(new TextDecoder().decode(u8(f.content))); }
+  catch(e){ // API rate limit or offline: fall back to the copy GitHub Pages serves (may lag ~1 min)
+    if(e.status===404) throw new Error("No data file yet. Run `python3 scripts/track.py init` first.");
+    const r=await fetch(`data/applications.enc.json?t=${Date.now()}`,{cache:"no-store"}); if(!r.ok) throw e; S.sha=null; return r.json();
+  }
+}
+async function unlock(pw){
+  const blob=await fetchBlob();
+  S.salt=u8(blob.salt); S.iter=+blob.iter;
+  S.key=await deriveKey(pw,S.salt,S.iter);
+  let data; try{ data=JSON.parse(await aesDecrypt(blob.iv,blob.ct)); }catch{ S.key=null; throw new Error("Wrong passphrase."); }
+  S.rows=(data.rows||[]).map(r=>Object.fromEntries(FIELDS.map(k=>[k,String(r[k]??"").trim()]))); S.config=data.config||{};
+  const t=localStorage.getItem("jt_token_enc");
+  if(t){ try{ const o=JSON.parse(t); S.token=await aesDecrypt(o.iv,o.ct); }catch{ S.token=null; } }
+}
+async function reload(){
+  const blob=await fetchBlob();
+  const data=JSON.parse(await aesDecrypt(blob.iv,blob.ct));
+  S.rows=data.rows.map(r=>Object.fromEntries(FIELDS.map(k=>[k,String(r[k]??"").trim()]))); S.config=data.config||{};
+}
+async function commit(message){
+  if(!S.token){ openTokenDlg(); return false; }
+  $("#saving").textContent="Saving…";
+  try{
+    if(!S.sha) S.sha=(await gh(`contents/${STORE_PATH}?ref=main`)).sha;
+    const {iv,ct}=await aesEncrypt(JSON.stringify({config:S.config,rows:normalise(S.rows)}));
+    const file=JSON.stringify({v:1,alg:"AES-256-GCM",kdf:"PBKDF2-SHA256",iter:S.iter,salt:b64u8(S.salt),iv,ct},null,1)+"\n";
+    const r=await gh(`contents/${STORE_PATH}`,{method:"PUT",body:JSON.stringify({message,content:b64u8(new TextEncoder().encode(file)),sha:S.sha,branch:"main"})});
+    S.sha=r.content.sha; $("#saving").textContent="Saved ✓"; setTimeout(()=>$("#saving").textContent="",2000);
+    return true;
+  }catch(e){
+    $("#saving").textContent="";
+    if(e.status===409||e.status===422){ toast("The data changed on GitHub meanwhile. Reloaded – please redo your last change.",5000); await reload(); render(); }
+    else if(e.status===401||e.status===403||e.status===404){ toast("GitHub refused the token ("+e.status+"). Paste a token with Contents: write on JobTracker.",6000); openTokenDlg(); }
+    else toast("Save failed: "+e.message,6000);
+    return false;
+  }
+}
 
-            if (editingJobId) {
-                const index = jobs.findIndex(j => j.id === editingJobId);
-                jobs[index] = jobData;
-            } else {
-                jobs.unshift(jobData);
-            }
+// ---------------------------------------------------------------- unlock + token
+function renderLogin(err=""){
+  $("#btnLock").hidden=true; $("#btnEdit").hidden=true;
+  $("#app").innerHTML = `<div class="center">
+    <h2>🔐 Unlock</h2>
+    <p class="muted">Your applications are stored encrypted (AES-256) in GitHub. Enter your passphrase to decrypt them in this browser. Nothing leaves the page unencrypted.</p>
+    <label>Passphrase<input id="pw" type="password" autocomplete="current-password" autofocus></label>
+    ${err?`<p style="color:var(--s-rejected)">${esc(err)}</p>`:""}
+    <button class="btn primary" id="go">Unlock</button>
+  </div>`;
+  const go=async()=>{
+    const pw=$("#pw").value; if(!pw) return;
+    $("#go").disabled=true; $("#go").textContent="Decrypting…";
+    try{ await unlock(pw); render(); }catch(e){ renderLogin(e.message); }
+  };
+  $("#go").onclick=go; $("#pw").addEventListener("keydown",e=>{ if(e.key==="Enter") go(); });
+  setTimeout(()=>$("#pw")?.focus(),30);
+}
+function lock(){ S.key=null; S.token=null; S.rows=[]; S.config={}; closeDrawer(); renderLogin(); }
+function openTokenDlg(){ $("#tokErr").textContent=""; $("#tokIn").value=""; $("#tokForget").hidden=!localStorage.getItem("jt_token_enc"); $("#tokDlg").showModal(); }
+async function saveToken(){
+  const t=$("#tokIn").value.trim(); if(!t) return;
+  const prev=S.token; S.token=t;
+  try{
+    const repo=await gh("");
+    if(!repo.permissions?.push) throw new Error("This token cannot write to JobTracker. Give it Contents: Read and write.");
+    localStorage.setItem("jt_token_enc",JSON.stringify(await aesEncrypt(t)));
+    $("#tokDlg").close(); render(); toast("Editing enabled on this device");
+  }catch(e){ S.token=prev; $("#tokErr").textContent=e.status===401?"Token rejected (401).":e.message; }
+}
 
-            saveData();
-            closeModal();
-            renderDashboard();
-        });
+// ---------------------------------------------------------------- dashboard
+function visibleRows(){
+  const q=S.q.toLowerCase();
+  let rows=S.rows.filter(r=>(S.filter==="All"||r.status===S.filter||(S.filter==="Active"&&ACTIVE.has(r.status)))
+    &&(!q||[r.company,r.role,r.location,r.notes,r.job_id].join(" ").toLowerCase().includes(q)));
+  const {key,dir}=S.sort;
+  return rows.sort((a,b)=>{ const x=a[key]||"",y=b[key]||""; return (key==="id"?(+x)-(+y):x.localeCompare(y,"de",{numeric:true}))*dir; });
+}
+function render(){
+  $("#btnLock").hidden=false; $("#btnEdit").hidden=false;
+  $("#btnEdit").textContent=S.token?"✏️ Editing on":"Enable editing"; $("#btnEdit").classList.toggle("primary",!S.token);
+  const R=S.rows, sent=R.filter(r=>!NOT_SENT.has(r.status)), iv=R.filter(interviewed).length;
+  const count=s=>R.filter(r=>r.status===s).length;
+  let old=[]; try{ old=JSON.parse(localStorage.getItem(OLD_KEY)||"[]"); }catch{}
+  const cols=[["id","#"],["prepared_on","Prepared"],["company","Company"],["role","Role"],["location","Location"],["status","Status"],["applied_on","Applied"],["last_update","Updated"]];
+  const vr=visibleRows();
+  $("#app").innerHTML = `
+    ${old.length&&!localStorage.getItem("jt_old_imported")?`<div class="banner"><span>Found <b>${old.length}</b> application(s) saved in this browser by the old tracker.</span>
+      <button class="btn primary" id="impOld">Import them</button><button class="btn" id="skipOld">Dismiss</button></div>`:""}
+    <div class="kpis">
+      <div class="kpi"><b>${R.length}</b><span>Tracked</span></div>
+      <div class="kpi"><b>${sent.length}</b><span>Sent</span></div>
+      <div class="kpi"><b>${R.filter(r=>ACTIVE.has(r.status)).length}</b><span>Active</span></div>
+      <div class="kpi"><b>${iv}</b><span>Reached interview</span></div>
+      <div class="kpi"><b>${sent.length?Math.round(100*iv/sent.length)+" %":"–"}</b><span>Interview rate</span></div>
+      <div class="kpi"><b>${count("Rejected")}</b><span>Rejected</span></div>
+    </div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search company, role, location, notes…" value="${esc(S.q)}">
+      <button class="btn primary" id="btnAdd">+ Add application</button>
+      <button class="btn" id="btnReport">Agentur report</button>
+      <button class="btn" id="btnReload" title="Reload from GitHub">↻</button>
+    </div>
+    <div class="chips">${["All","Active",...STATUSES].map(s=>{const n=s==="All"?R.length:s==="Active"?R.filter(r=>ACTIVE.has(r.status)).length:count(s);
+      return n||s==="All"?`<button class="chip ${S.filter===s?"on":""}" data-f="${esc(s)}">${esc(s)} <span class="muted">${n}</span></button>`:""}).join("")}</div>
+    <div class="tablewrap"><table>
+      <thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" class="${["location","last_update","prepared_on"].includes(k)?"hide-sm":""}">${l}${S.sort.key===k?(S.sort.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
+      <tbody>${vr.map(r=>`<tr data-id="${esc(r.id)}">
+        <td class="num">${esc(r.id)}</td><td class="date hide-sm">${de(r.prepared_on)}</td>
+        <td>${esc(r.company)}</td>
+        <td class="role">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" data-stop>${esc(r.role)}</a>`:esc(r.role)}${r.next_step?`<div class="muted">→ ${esc(r.next_step)}</div>`:""}</td>
+        <td class="hide-sm">${esc(r.location)}</td>
+        <td><span class="badge" style="--c:var(${SCOLOR[r.status]||"--s-prepared"})">${esc(r.status)}</span></td>
+        <td class="date">${de(r.applied_on)}</td><td class="date hide-sm muted">${de(r.last_update)}</td></tr>`).join("")||`<tr><td colspan="8" class="muted">No applications match.</td></tr>`}</tbody>
+    </table></div>
+    <p class="muted" style="font-size:12px">${S.token?"Every save is an encrypted commit to":"Read-only. Data is decrypted from"} <code>${esc(STORE_REPO)}/${esc(STORE_PATH)}</code>.</p>`;
+  const q=$("#q"); q.oninput=()=>{ S.q=q.value; const p=q.selectionStart; render(); const n=$("#q"); n.focus(); n.setSelectionRange(p,p); };
+  document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.filter=c.dataset.f;render();});
+  document.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; S.sort={key:k,dir:S.sort.key===k?-S.sort.dir:(k==="id"||k==="company"?1:-1)}; render();});
+  document.querySelectorAll("tbody tr[data-id]").forEach(tr=>tr.onclick=e=>{ if(e.target.closest("[data-stop]")) return; openDrawer(S.rows.find(r=>r.id===tr.dataset.id)); });
+  $("#btnAdd").onclick=()=>openDrawer(null);
+  $("#btnReport").onclick=openReport;
+  $("#btnReload").onclick=async()=>{ await reload(); render(); toast("Reloaded from GitHub"); };
+  if($("#impOld")){ $("#impOld").onclick=importOld; $("#skipOld").onclick=()=>{localStorage.setItem("jt_old_imported","1");render();}; }
+}
 
-        // Delete Job
-        function deleteJob(id) {
-            if(confirm('Are you sure you want to delete this application?')) {
-                jobs = jobs.filter(job => job.id !== id);
-                saveData();
-                renderDashboard();
-            }
-        }
+// ---------------------------------------------------------------- edit drawer
+function field(k,label,val,opts={}){
+  const cls=opts.full?"full":"";
+  if(opts.options) return `<label class="${cls}">${label}<select name="${k}">${opts.options.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`;
+  if(opts.area) return `<label class="${cls}">${label}<textarea name="${k}">${esc(val)}</textarea></label>`;
+  return `<label class="${cls}">${label}<input name="${k}" type="${opts.type||"text"}" value="${esc(val)}" ${opts.req?"required":""}></label>`;
+}
+function openDrawer(row){
+  S.editing=row;
+  const r=row||{company:"",role:"",location:"",prepared_on:today(),status:"Applied",applied_on:today(),applied_via:"Online",
+                contact:"",job_id:"",url:"",folder:"",next_step:"",notes:""};
+  $("#drawerTitle").textContent=row?`#${row.id} · ${row.company}`:"New application";
+  $("#btnDelete").hidden=!row;
+  $("#form").innerHTML=[
+    field("company","Company *",r.company,{full:true,req:true}), field("role","Role *",r.role,{full:true,req:true}),
+    field("status","Status",r.status,{options:STATUSES}), field("applied_via","Applied via",r.applied_via||"Online",{options:["",...VIA]}),
+    field("applied_on","Applied on",r.applied_on,{type:"date"}), field("prepared_on","Prepared on",r.prepared_on,{type:"date"}),
+    field("location","Location",r.location), field("job_id","Job ID / Ref.",r.job_id),
+    field("contact","Contact person",r.contact,{full:true}), field("url","Posting URL",r.url,{full:true,type:"url"}),
+    field("next_step","Next step",r.next_step,{full:true}), field("notes","Notes",r.notes,{full:true,area:true}),
+    field("folder","Resume folder",r.folder,{full:true})
+  ].join("");
+  const st=$("#form [name=status]"), ap=$("#form [name=applied_on]");
+  st.onchange=()=>{ if(!NOT_SENT.has(st.value)&&!ap.value) ap.value=today(); };
+  document.body.classList.add("open");
+  setTimeout(()=>$("#form [name=company]").focus(),50);
+}
+function closeDrawer(){ document.body.classList.remove("open"); S.editing=null; }
+async function saveDrawer(){
+  if(!S.token){ openTokenDlg(); return; }
+  const fd=Object.fromEntries(new FormData($("#form")).entries());
+  for(const k in fd) fd[k]=fd[k].trim();
+  if(!fd.company||!fd.role) return toast("Company and role are required");
+  if(NOT_SENT.has(fd.status)) { /* keep applied_on only if user typed it */ }
+  else if(!fd.applied_on) fd.applied_on=today();
+  const btn=$("#btnSave"); btn.disabled=true;
+  let msg;
+  if(S.editing){
+    const before=S.editing.status;
+    Object.assign(S.editing,fd,{last_update:today()});
+    msg=before!==fd.status?`${fd.status}: ${fd.company} – ${fd.role}`:`Update: ${fd.company} – ${fd.role}`;
+  }else{
+    const id=String(Math.max(0,...S.rows.map(r=>+r.id||0))+1);
+    S.rows.push({...Object.fromEntries(FIELDS.map(k=>[k,""])),...fd,id,last_update:today()});
+    msg=`${fd.status==="Applied"?"Applied":"Add"}: ${fd.company} – ${fd.role}`;
+  }
+  const ok=await commit(msg); btn.disabled=false;
+  if(ok){ closeDrawer(); render(); toast("Saved to GitHub"); }
+}
+async function deleteRow(){
+  if(!S.token){ openTokenDlg(); return; }
+  const r=S.editing; if(!r||!confirm(`Delete #${r.id} ${r.company} – ${r.role}? (It stays in the Git history.)`)) return;
+  S.rows=S.rows.filter(x=>x!==r);
+  if(await commit(`Delete: ${r.company} – ${r.role}`)){ closeDrawer(); render(); }
+}
 
-        function saveData() {
-            localStorage.setItem('jobTrackerData', JSON.stringify(jobs));
-        }
+// ---------------------------------------------------------------- import from old tracker
+async function importOld(){
+  if(!S.token){ openTokenDlg(); return; }
+  let old=[]; try{ old=JSON.parse(localStorage.getItem(OLD_KEY)||"[]"); }catch{}
+  const map={"Applied":"Applied","Phone Screen":"Interview","Technical Test":"Interview","Interview":"Interview","Offer":"Offer","Rejected":"Rejected"};
+  let id=Math.max(0,...S.rows.map(r=>+r.id||0)), n=0;
+  for(const j of old){
+    if(S.rows.some(r=>r.company.toLowerCase()===String(j.company||"").toLowerCase()&&r.role.toLowerCase()===String(j.title||"").toLowerCase())) continue;
+    const notes=[j.stage&&!["Applied","Interview","Offer","Rejected"].includes(j.stage)?`Stage: ${j.stage}`:"",j.referral?`Referral: ${j.referral}`:"",
+      j.keywords?`Keywords: ${j.keywords}`:"","Imported from old tracker"].filter(Boolean).join(" | ");
+    S.rows.push({...Object.fromEntries(FIELDS.map(k=>[k,""])),id:String(++id),company:j.company||"",role:j.title||"",url:j.link||"",
+      prepared_on:j.date||today(),applied_on:j.date||"",status:map[j.stage]||"Applied",applied_via:"Online",last_update:today(),notes});
+    n++;
+  }
+  if(!n){ localStorage.setItem("jt_old_imported","1"); render(); return toast("Nothing new to import"); }
+  if(await commit(`Import ${n} application(s) from old browser tracker`)){ localStorage.setItem("jt_old_imported","1"); render(); toast(`Imported ${n}`); }
+}
 
-        // Backup & Restore
-        function exportData() {
-            if (jobs.length === 0) return alert("No jobs to save yet!");
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(jobs, null, 2));
-            const downloadAnchor = document.createElement('a');
-            downloadAnchor.setAttribute("href", dataStr);
-            downloadAnchor.setAttribute("download", `job-tracker-backup-${new Date().toISOString().slice(0,10)}.json`);
-            document.body.appendChild(downloadAnchor);
-            downloadAnchor.click();
-            downloadAnchor.remove();
-        }
+// ---------------------------------------------------------------- Agentur für Arbeit report
+function reportRows(){
+  const from=$("#rFrom").value||"0000-01-01", to=$("#rTo").value||today();
+  return S.rows.filter(r=>r.applied_on&&!NOT_SENT.has(r.status)&&r.applied_on>=from&&r.applied_on<=to)
+    .sort((a,b)=>a.applied_on.localeCompare(b.applied_on))
+    .map((r,i)=>[String(i+1),de(r.applied_on),r.company,r.role,r.location,VIA_DE[r.applied_via]??r.applied_via,r.contact,r.job_id,
+      r.status==="Rejected"&&/interview/i.test(r.notes)?"Absage nach Vorstellungsgespräch":(RESULT_DE[r.status]||r.status)]);
+}
+const RHEAD=["Nr.","Datum der Bewerbung","Arbeitgeber","Stelle","Ort","Art der Bewerbung","Ansprechpartner","Referenz-Nr.","Ergebnis / Stand"];
+function openReport(){
+  const d=new Date(); d.setMonth(d.getMonth()-1); d.setDate(1);
+  $("#rFrom").value=$("#rFrom").value||d.toISOString().slice(0,10); $("#rTo").value=$("#rTo").value||today();
+  $("#rName").value=S.config.name||""; $("#rKd").value=S.config.kundennummer||"";
+  $("#reportDlg").showModal();
+}
+function reportCsv(){
+  const rows=reportRows(); if(!rows.length) return toast("No sent applications in that period");
+  const text="\ufeff"+[RHEAD,...rows].map(r=>r.map(c=>/[;"\r\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join(";")).join("\r\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));
+  a.download=`Eigenbemuehungen_${$("#rFrom").value}_${$("#rTo").value}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+function reportPrint(){
+  const rows=reportRows(); if(!rows.length) return toast("No sent applications in that period");
+  const w=window.open("","_blank"); if(!w) return toast("Allow pop-ups for this page to open the report");
+  const c={name:$("#rName").value.trim(),kundennummer:$("#rKd").value.trim()};
+  if(S.token&&(c.name!==(S.config.name||"")||c.kundennummer!==(S.config.kundennummer||""))){ Object.assign(S.config,c); commit("Update report details"); }
+  w.document.write(`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Nachweis der Eigenbemühungen</title><style>
+   @page{size:A4 landscape;margin:14mm} body{font:10pt/1.35 Arial,Helvetica,sans-serif;color:#111;margin:24px}
+   h1{font-size:15pt;margin:0 0 4px} .meta td{padding:2px 16px 2px 0}
+   table.l{border-collapse:collapse;width:100%;margin-top:14px} .l th,.l td{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}
+   .l th{background:#e8e8e8} tr{page-break-inside:avoid} .sign{margin-top:40px;display:flex;gap:80px}
+   .sign div{border-top:1px solid #111;padding-top:4px;width:260px} .hint{color:#666} @media print{.hint{display:none}body{margin:0}}
+  </style></head><body><p class="hint">Drucken mit Strg/Cmd + P → „Als PDF sichern“.</p>
+  <h1>Nachweis der Eigenbemühungen (Bewerbungsnachweis)</h1>
+  <table class="meta"><tr><td><b>Name:</b></td><td>${esc(c.name)}</td><td><b>Kundennummer:</b></td><td>${esc(c.kundennummer)}</td></tr>
+  <tr><td><b>Zeitraum:</b></td><td>${de($("#rFrom").value)} – ${de($("#rTo").value)}</td><td><b>Anzahl Bewerbungen:</b></td><td>${rows.length}</td></tr></table>
+  <table class="l"><thead><tr>${RHEAD.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  <p>Bewerbungsunterlagen und Eingangsbestätigungen können auf Anfrage vorgelegt werden.</p>
+  <div class="sign"><div>Ort, Datum</div><div>Unterschrift</div></div></body></html>`);
+  w.document.close();
+}
 
-        function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const importedJobs = JSON.parse(e.target.result);
-                    if (Array.isArray(importedJobs)) {
-                        jobs = importedJobs;
-                        saveData(); renderDashboard(); alert("Backup successfully loaded!");
-                    }
-                } catch (error) { alert("Invalid JSON backup format."); }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        }
-
-        const stageConfig = {
-            'Applied': 'bg-slate-100 text-slate-700 border-slate-200',
-            'Phone Screen': 'bg-purple-100 text-purple-700 border-purple-200',
-            'Technical Test': 'bg-orange-100 text-orange-700 border-orange-200',
-            'Interview': 'bg-blue-100 text-blue-700 border-blue-200',
-            'Offer': 'bg-green-100 text-green-700 border-green-200',
-            'Rejected': 'bg-red-100 text-red-700 border-red-200'
-        };
-
-        function getMatchColor(score) {
-            if (score >= 80) return 'text-green-600 bg-green-50';
-            if (score >= 50) return 'text-yellow-600 bg-yellow-50';
-            return 'text-red-600 bg-red-50';
-        }
-
-        function renderDashboard() {
-            const searchQuery = document.getElementById('searchInput').value.toLowerCase();
-            const stageFilter = document.getElementById('stageFilter').value;
-
-            const filteredJobs = jobs.filter(job => {
-                const matchesSearch = job.company.toLowerCase().includes(searchQuery) || job.title.toLowerCase().includes(searchQuery);
-                const matchesStage = stageFilter === 'All' || job.stage === stageFilter;
-                return matchesSearch && matchesStage;
-            });
-
-            document.getElementById('kpi-total').innerText = jobs.length;
-            document.getElementById('kpi-interviews').innerText = jobs.filter(j => j.stage === 'Interview' || j.stage === 'Phone Screen' || j.stage === 'Technical Test').length;
-            document.getElementById('kpi-offers').innerText = jobs.filter(j => j.stage === 'Offer').length;
-            document.getElementById('kpi-rejections').innerText = jobs.filter(j => j.stage === 'Rejected').length;
-
-            const tbody = document.getElementById('jobTableBody');
-            const emptyState = document.getElementById('emptyState');
-            tbody.innerHTML = '';
-
-            if(filteredJobs.length === 0) {
-                emptyState.classList.remove('hidden');
-                emptyState.classList.add('flex');
-            } else {
-                emptyState.classList.add('hidden');
-                emptyState.classList.remove('flex');
-
-                filteredJobs.forEach(job => {
-                    const allDocs = ['Resume', 'Cover Letter', 'Portfolio'];
-                    let reqsHTML = allDocs.map(d => {
-                        const hasDoc = (job.documents || []).includes(d);
-                        return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${hasDoc ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-slate-50 border-slate-200 text-slate-400 line-through'}">${d}</span>`;
-                    });
-                    
-                    if(job.pr) reqsHTML.push(`<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border bg-purple-50 border-purple-200 text-purple-700">PR/Visa</span>`);
-                    if(job.dl) reqsHTML.push(`<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border bg-yellow-50 border-yellow-200 text-yellow-700">Driver's Lic.</span>`);
-
-                    let extraInfo = [];
-                    if(job.certifications) extraInfo.push(`<i data-lucide="award" class="w-3 h-3 inline"></i> ${job.certifications}`);
-                    if(job.referral) extraInfo.push(`<i data-lucide="user" class="w-3 h-3 inline"></i> Ref: ${job.referral}`);
-                    
-                    let metaHTML = extraInfo.length > 0 ? `<div class="text-slate-400 text-xs mt-1.5 flex flex-wrap gap-x-3 gap-y-1">${extraInfo.join(' ')}</div>` : '';
-
-                    const row = `
-                        <tr class="hover:bg-slate-50 transition-colors group">
-                            <td class="p-4">
-                                <div class="font-semibold text-slate-900">${job.company}</div>
-                                <div class="text-slate-500 text-xs flex items-center gap-2 mt-0.5">
-                                    ${job.title}
-                                    ${job.link ? `<a href="${job.link}" target="_blank" class="text-blue-500 hover:underline"><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
-                                </div>
-                                ${metaHTML}
-                            </td>
-                            <td class="p-4 text-slate-600 whitespace-nowrap">${new Date(job.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric'})}</td>
-                            <td class="p-4">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${stageConfig[job.stage]}">
-                                    ${job.stage}
-                                </span>
-                            </td>
-                            <td class="p-4">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-16 h-2 bg-slate-100 rounded-full overflow-hidden">
-                                        <div class="h-full ${getMatchColor(job.match).split(' ')[0].replace('text', 'bg')}" style="width: ${job.match}%"></div>
-                                    </div>
-                                    <span class="text-xs font-semibold px-2 py-0.5 rounded ${getMatchColor(job.match)}">${job.match}%</span>
-                                </div>
-                            </td>
-                            <td class="p-4">
-                                <div class="flex flex-wrap gap-1 max-w-[180px]">
-                                    ${reqsHTML.join('')}
-                                </div>
-                            </td>
-                            <td class="p-4 text-right whitespace-nowrap">
-                                <button onclick="editJob('${job.id}')" class="text-slate-400 hover:text-blue-600 transition-colors opacity-0 group-hover:opacity-100 mr-2" title="Edit Application">
-                                    <i data-lucide="pencil" class="w-5 h-5"></i>
-                                </button>
-                                <button onclick="deleteJob('${job.id}')" class="text-slate-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100" title="Delete Application">
-                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                    tbody.insertAdjacentHTML('beforeend', row);
-                });
-            }
-            lucide.createIcons();
-        }
-
-        document.getElementById('searchInput').addEventListener('input', renderDashboard);
-        document.getElementById('stageFilter').addEventListener('change', renderDashboard);
-    </script>
+// ---------------------------------------------------------------- wiring
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeDrawer);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&document.body.classList.contains("open")) closeDrawer(); });
+$("#btnSave").onclick=saveDrawer; $("#btnDelete").onclick=deleteRow; $("#btnLock").onclick=lock;
+$("#btnEdit").onclick=openTokenDlg;
+$("#tokOk").onclick=saveToken; $("#tokCancel").onclick=()=>$("#tokDlg").close();
+$("#tokForget").onclick=()=>{ localStorage.removeItem("jt_token_enc"); S.token=null; $("#tokDlg").close(); render(); toast("Token removed from this device"); };
+$("#tokIn").addEventListener("keydown",e=>{ if(e.key==="Enter") saveToken(); });
+$("#rCancel").onclick=()=>$("#reportDlg").close(); $("#rCsv").onclick=reportCsv; $("#rPrint").onclick=reportPrint;
+if(!window.crypto?.subtle) $("#app").innerHTML="<p>This browser has no WebCrypto support; open the page over https.</p>"; else renderLogin();
+</script>
 </body>
 </html>
