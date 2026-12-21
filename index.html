@@ -374,6 +374,7 @@ async function deleteRow(){
   if(!S.token){ openTokenDlg(); return; }
   const r=S.editing; if(!r||!confirm(`Delete #${r.id} ${r.company} – ${r.role}? (It stays in the Git history.)`)) return;
   S.rows=S.rows.filter(x=>x!==r);
+  if(r.folder){ const ig=S.config.ignored_folders||(S.config.ignored_folders=[]); if(!ig.includes(r.folder)) ig.push(r.folder); } // keep `track.py sync` from re-adding it
   if(await commit(`Delete: ${r.company} – ${r.role}`)){ closeDrawer(); render(); }
 }
 
