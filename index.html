@@ -48,6 +48,40 @@ td.date{white-space:nowrap;font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .role a{color:inherit}
 @media (max-width:760px){.hide-sm{display:none}}
+/* tabs */
+.tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs a{padding:9px 14px;text-decoration:none;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}
+.tabs a.on{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs .sp{flex:1}.tabs .btn{margin-bottom:6px}
+.small{font-size:12px}
+.toggle{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+tr.grp{cursor:pointer;background:color-mix(in srgb,var(--fg) 4%,var(--card))}
+tr.grp td{position:sticky;top:33px;background:inherit;padding:9px 10px}
+.caret{display:inline-block;width:12px;color:var(--muted)}
+td.notes{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* dashboard */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{font-size:13px;margin:0 0 12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.hbars{display:grid;gap:7px}
+.hb{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:10px;font-size:13px}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-t{height:10px;background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:4px;overflow:hidden}
+.hb-f{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.hb-v{font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.chartbox{position:relative}
+.chartbox svg{width:100%;height:auto;display:block}
+.chartbox .grid{stroke:var(--line);stroke-width:1}
+.chartbox .base{stroke:var(--muted);stroke-width:1}
+.chartbox .ax{fill:var(--muted);font-size:11px}
+.chartbox .val{fill:var(--fg);font-size:11px;font-variant-numeric:tabular-nums}
+.chartbox .bar{fill:var(--accent)}
+.chartbox .mb.hot rect{fill:color-mix(in srgb,var(--fg) 5%,transparent)}
+.chartbox .tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;padding:5px 9px;border-radius:6px;white-space:nowrap}
+table.mini th{position:static}
+table.mini td,table.mini th{padding:6px 8px}
 /* drawer */
 .scrim{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:10;display:none}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--card);z-index:11;
@@ -158,7 +192,8 @@ const OLD_KEY = "jobTrackerData"; // storage key of the previous localStorage-on
 
 // ---------------------------------------------------------------- state
 const S = { token:null, key:null, salt:null, iter:600000, rows:[], sha:null, config:{}, filter:"All", q:"",
-            sort:{key:"prepared_on",dir:-1}, editing:null };
+            sort:{key:"applied_on",dir:-1}, editing:null,
+            group:localStorage.getItem("jt_group")!=="0", collapsed:new Set() };
 
 // ---------------------------------------------------------------- helpers
 const $ = s => document.querySelector(s);
@@ -265,61 +300,172 @@ async function saveToken(){
   }catch(e){ S.token=prev; $("#tokErr").textContent=e.status===401?"Token rejected (401) – check it was copied completely.":e.status===404?"Token has no access to JobTracker (404) – select that repository.":e instanceof TypeError?"Could not reach GitHub ("+e.message+"). Check the connection or disable blockers for api.github.com.":e.message; }
 }
 
-// ---------------------------------------------------------------- dashboard
+// ---------------------------------------------------------------- dashboard + applications tabs
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const monthKey = r => (r.applied_on||r.prepared_on||"").slice(0,7) || "unknown";
+const monthLabel = k => k==="unknown" ? "No date" : `${MONTHS[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
+const monthShort = k => k==="unknown" ? "–" : `${MONTHS[+k.slice(5,7)-1].slice(0,3)} ${k.slice(2,4)}`;
+const tab = () => (location.hash==="#applications" ? "applications" : "dashboard");
+
 function visibleRows(){
   const q=S.q.toLowerCase();
   let rows=S.rows.filter(r=>(S.filter==="All"||r.status===S.filter||(S.filter==="Active"&&ACTIVE.has(r.status)))
-    &&(!q||[r.company,r.role,r.location,r.notes,r.job_id].join(" ").toLowerCase().includes(q)));
+    &&(!q||[r.company,r.role,r.location,r.notes,r.job_id,r.contact,r.next_step].join(" ").toLowerCase().includes(q)));
   const {key,dir}=S.sort;
   return rows.sort((a,b)=>{ const x=a[key]||"",y=b[key]||""; return (key==="id"?(+x)-(+y):x.localeCompare(y,"de",{numeric:true}))*dir; });
 }
-function render(){
-  $("#btnLock").hidden=false; $("#btnEdit").hidden=false;
-  $("#btnEdit").textContent=S.token?"✏️ Editing on":"Enable editing"; $("#btnEdit").classList.toggle("primary",!S.token);
-  const R=S.rows, sent=R.filter(r=>!NOT_SENT.has(r.status)), iv=R.filter(interviewed).length;
+
+// horizontal bar list: [{label, value, color?, hint?}] – value labels are direct, so colour is never the only cue
+function hbars(items, {max, unit=""}={}){
+  const m=max||Math.max(1,...items.map(i=>i.value));
+  return `<div class="hbars">${items.map(i=>`<div class="hb" title="${esc(i.label)}: ${i.value}${unit}${i.hint?" · "+esc(i.hint):""}">
+    <span class="hb-l">${esc(i.label)}</span>
+    <span class="hb-t"><span class="hb-f" style="width:${Math.max(i.value?2:0,100*i.value/m)}%;${i.color?`background:var(${i.color})`:""}"></span></span>
+    <span class="hb-v">${i.value}${unit}</span></div>`).join("")}</div>`;
+}
+
+// vertical monthly bar chart (SVG, one series, hover tooltip)
+function monthChart(rows, width=640){
+  const counts={}; rows.forEach(r=>{ const k=monthKey(r); counts[k]=(counts[k]||0)+1; });
+  let keys=Object.keys(counts).filter(k=>k!=="unknown").sort();
+  if(keys.length){ // fill gaps so empty months show as zero
+    const out=[]; let [y,m]=keys[0].split("-").map(Number); const [ey,em]=keys.at(-1).split("-").map(Number);
+    while(y<ey||(y===ey&&m<=em)){ out.push(`${y}-${String(m).padStart(2,"0")}`); m++; if(m>12){m=1;y++;} }
+    keys=out;
+  }
+  if(!keys.length) return `<p class="muted">No dated applications yet.</p>`;
+  const iv={}; rows.filter(interviewed).forEach(r=>{ const k=monthKey(r); iv[k]=(iv[k]||0)+1; });
+  const W=Math.max(300,Math.round(width)),H=230,pl=28,pr=8,pt=18,pb=26, cw=(W-pl-pr)/keys.length, bw=Math.min(36,cw*0.6);
+  const max=Math.max(...keys.map(k=>counts[k]||0)); const step=max>20?10:max>8?5:max>4?2:1; const top=Math.ceil(max/step)*step||1;
+  const y=v=>pt+(H-pt-pb)*(1-v/top);
+  let g=""; for(let v=0;v<=top;v+=step) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${pl-6}" y="${y(v)+4}" class="ax" text-anchor="end">${v}</text>`;
+  const bars=keys.map((k,i)=>{ const v=counts[k]||0, x=pl+cw*i+(cw-bw)/2, h=y(0)-y(v), r=Math.min(4,h);
+    const path=v?`M${x},${y(0)} V${y(v)+r} Q${x},${y(v)} ${x+r},${y(v)} H${x+bw-r} Q${x+bw},${y(v)} ${x+bw},${y(v)+r} V${y(0)} Z`:"";
+    return `<g class="mb" data-tip="${esc(monthLabel(k))}: ${v} application${v===1?"":"s"}${iv[k]?` · ${iv[k]} reached interview`:""}">
+      <rect x="${pl+cw*i}" y="${pt}" width="${cw}" height="${H-pt-pb}" fill="transparent"/>
+      ${v?`<path d="${path}" class="bar"/><text x="${x+bw/2}" y="${y(v)-5}" class="val" text-anchor="middle">${v}</text>`:""}
+      <text x="${x+bw/2}" y="${H-8}" class="ax" text-anchor="middle">${esc(monthShort(k))}</text></g>`; }).join("");
+  return `<div class="chartbox"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Applications per month">${g}<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" class="base"/>${bars}</svg><div class="tip" hidden></div></div>`;
+}
+
+function renderDashboard(){
+  const R=S.rows, sent=R.filter(r=>!NOT_SENT.has(r.status)), iv=R.filter(interviewed);
   const count=s=>R.filter(r=>r.status===s).length;
-  let old=[]; try{ old=JSON.parse(localStorage.getItem(OLD_KEY)||"[]"); }catch{}
-  const cols=[["id","#"],["prepared_on","Prepared"],["company","Company"],["role","Role"],["location","Location"],["status","Status"],["applied_on","Applied"],["last_update","Updated"]];
-  const vr=visibleRows();
-  $("#app").innerHTML = `
-    ${old.length&&!localStorage.getItem("jt_old_imported")?`<div class="banner"><span>Found <b>${old.length}</b> application(s) saved in this browser by the old tracker.</span>
-      <button class="btn primary" id="impOld">Import them</button><button class="btn" id="skipOld">Dismiss</button></div>`:""}
+  const offers=R.filter(r=>["Offer","Accepted"].includes(r.status)).length;
+  const via={}; sent.forEach(r=>{ const v=r.applied_via||"Online"; via[v]=(via[v]||0)+1; });
+  const emp={}; R.forEach(r=>{ const c=r.company.split(/[ (]/)[0]||r.company; emp[c]=(emp[c]||0)+1; });
+  const loc={}; R.forEach(r=>{ const c=(r.location||"").split(/[\/,]/)[0].trim(); if(c) loc[c]=(loc[c]||0)+1; });
+  const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,n).map(([label,value])=>({label,value}));
+  const follow=R.filter(r=>ACTIVE.has(r.status)||r.next_step).sort((a,b)=>(a.last_update||"").localeCompare(b.last_update||""));
+  const recent=[...R].sort((a,b)=>(b.last_update||"").localeCompare(a.last_update||"")||(+b.id)-(+a.id)).slice(0,8);
+  const thisMonth=today().slice(0,7), monthSent=sent.filter(r=>(r.applied_on||"").startsWith(thisMonth)).length;
+  const mini=r=>`<tr data-id="${esc(r.id)}"><td class="num">${esc(r.id)}</td><td>${esc(r.company)}</td><td class="hide-sm">${esc(r.role)}</td>
+    <td><span class="badge" style="--c:var(${SCOLOR[r.status]||"--s-prepared"})">${esc(r.status)}</span></td><td class="date muted">${de(r.last_update)}</td>
+    ${r.next_step!==undefined?`<td class="muted">${esc(r.next_step)}</td>`:""}</tr>`;
+  return `
     <div class="kpis">
       <div class="kpi"><b>${R.length}</b><span>Tracked</span></div>
       <div class="kpi"><b>${sent.length}</b><span>Sent</span></div>
-      <div class="kpi"><b>${R.filter(r=>ACTIVE.has(r.status)).length}</b><span>Active</span></div>
-      <div class="kpi"><b>${iv}</b><span>Reached interview</span></div>
-      <div class="kpi"><b>${sent.length?Math.round(100*iv/sent.length)+" %":"–"}</b><span>Interview rate</span></div>
+      <div class="kpi"><b>${monthSent}</b><span>Sent this month</span></div>
+      <div class="kpi"><b>${R.filter(r=>ACTIVE.has(r.status)).length}</b><span>Active (awaiting reply)</span></div>
+      <div class="kpi"><b>${iv.length}</b><span>Reached interview</span></div>
+      <div class="kpi"><b>${sent.length?Math.round(100*iv.length/sent.length)+" %":"–"}</b><span>Interview rate</span></div>
       <div class="kpi"><b>${count("Rejected")}</b><span>Rejected</span></div>
+      <div class="kpi"><b>${offers}</b><span>Offers</span></div>
     </div>
+    <div class="grid2">
+      <section class="card wide"><h3>Applications per month</h3><div id="mchart"></div></section>
+      <section class="card"><h3>Pipeline by status</h3>${hbars(STATUSES.filter(s=>count(s)).map(s=>({label:s,value:count(s),color:SCOLOR[s]})),{max:R.length})}</section>
+      <section class="card"><h3>Funnel</h3>${hbars([{label:"Sent",value:sent.length},{label:"Reached interview",value:iv.length},{label:"Offer",value:offers}],{max:sent.length||1})}
+        <p class="muted small">${sent.length?`${Math.round(100*iv.length/sent.length)} % of sent applications reached an interview.`:""}</p></section>
+      <section class="card"><h3>Top employers</h3>${hbars(top(emp,8))}</section>
+      <section class="card"><h3>How you applied</h3>${hbars(top(via,7))}
+        <h3 style="margin-top:18px">Top locations</h3>${hbars(top(loc,6))}</section>
+      <section class="card wide"><h3>🔔 Needs follow-up</h3>${follow.length?`<table class="mini"><thead><tr><th>#</th><th>Company</th><th class="hide-sm">Role</th><th>Status</th><th>Updated</th><th>Next step</th></tr></thead><tbody>${follow.map(mini).join("")}</tbody></table>`:`<p class="muted">Nothing open right now – no application is waiting for a reply.</p>`}</section>
+      <section class="card wide"><h3>Recently updated</h3><table class="mini"><thead><tr><th>#</th><th>Company</th><th class="hide-sm">Role</th><th>Status</th><th>Updated</th></tr></thead><tbody>${recent.map(r=>mini({...r,next_step:undefined})).join("")}</tbody></table></section>
+    </div>`;
+}
+
+function renderApps(){
+  const R=S.rows, count=s=>R.filter(r=>r.status===s).length, vr=visibleRows();
+  const cols=[["id","#"],["applied_on","Applied"],["company","Company"],["role","Role"],["location","Location"],["applied_via","Via"],["job_id","Job ID"],["status","Status"],["last_update","Updated"],["notes","Notes"]];
+  const hideSm=new Set(["location","applied_via","job_id","last_update","notes"]);
+  const row=r=>`<tr data-id="${esc(r.id)}">
+    <td class="num">${esc(r.id)}</td><td class="date">${de(r.applied_on)||`<span class="muted" title="Prepared">${de(r.prepared_on)}</span>`}</td>
+    <td>${esc(r.company)}${r.contact?`<div class="muted small">${esc(r.contact)}</div>`:""}</td>
+    <td class="role">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" data-stop>${esc(r.role)}</a>`:esc(r.role)}${r.next_step?`<div class="muted small">→ ${esc(r.next_step)}</div>`:""}</td>
+    <td class="hide-sm">${esc(r.location)}</td><td class="hide-sm">${esc(r.applied_via)}</td><td class="hide-sm muted">${esc(r.job_id)}</td>
+    <td><span class="badge" style="--c:var(${SCOLOR[r.status]||"--s-prepared"})">${esc(r.status)}</span></td>
+    <td class="date hide-sm muted">${de(r.last_update)}</td><td class="hide-sm notes muted" title="${esc(r.notes)}">${esc(r.notes)}</td></tr>`;
+  let body;
+  if(S.group){
+    const groups={}; vr.forEach(r=>(groups[monthKey(r)]=groups[monthKey(r)]||[]).push(r));
+    body=Object.keys(groups).sort().reverse().map(k=>{ const g=groups[k], c=s=>g.filter(r=>r.status===s).length, ivn=g.filter(interviewed).length, open=!S.collapsed.has(k);
+      const summary=[...STATUSES.filter(s=>c(s)).map(s=>`${c(s)} ${s.toLowerCase()}`), ivn?`${ivn} reached interview`:""].filter(Boolean).join(" · ");
+      return `<tr class="grp" data-m="${k}"><td colspan="${cols.length}"><span class="caret">${open?"▾":"▸"}</span> <b>${monthLabel(k)}</b>
+        <span class="muted"> · ${g.length} application${g.length===1?"":"s"} · ${summary}</span></td></tr>${open?g.map(row).join(""):""}`; }).join("");
+  } else body=vr.map(row).join("");
+  return `
     <div class="tools">
-      <input type="search" id="q" placeholder="Search company, role, location, notes…" value="${esc(S.q)}">
-      <button class="btn primary" id="btnAdd">+ Add application</button>
-      <button class="btn" id="btnReport">Agentur report</button>
-      <button class="btn" id="btnReload" title="Reload from GitHub">↻</button>
+      <input type="search" id="q" placeholder="Search company, role, location, contact, notes…" value="${esc(S.q)}">
+      <label class="toggle"><input type="checkbox" id="grp" ${S.group?"checked":""}> Group by month</label>
+      ${S.group?`<button class="btn" id="btnFold">${S.collapsed.size?"Expand all":"Collapse all"}</button>`:""}
     </div>
     <div class="chips">${["All","Active",...STATUSES].map(s=>{const n=s==="All"?R.length:s==="Active"?R.filter(r=>ACTIVE.has(r.status)).length:count(s);
       return n||s==="All"?`<button class="chip ${S.filter===s?"on":""}" data-f="${esc(s)}">${esc(s)} <span class="muted">${n}</span></button>`:""}).join("")}</div>
     <div class="tablewrap"><table>
-      <thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" class="${["location","last_update","prepared_on"].includes(k)?"hide-sm":""}">${l}${S.sort.key===k?(S.sort.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
-      <tbody>${vr.map(r=>`<tr data-id="${esc(r.id)}">
-        <td class="num">${esc(r.id)}</td><td class="date hide-sm">${de(r.prepared_on)}</td>
-        <td>${esc(r.company)}</td>
-        <td class="role">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" data-stop>${esc(r.role)}</a>`:esc(r.role)}${r.next_step?`<div class="muted">→ ${esc(r.next_step)}</div>`:""}</td>
-        <td class="hide-sm">${esc(r.location)}</td>
-        <td><span class="badge" style="--c:var(${SCOLOR[r.status]||"--s-prepared"})">${esc(r.status)}</span></td>
-        <td class="date">${de(r.applied_on)}</td><td class="date hide-sm muted">${de(r.last_update)}</td></tr>`).join("")||`<tr><td colspan="8" class="muted">No applications match.</td></tr>`}</tbody>
+      <thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" class="${hideSm.has(k)?"hide-sm":""}">${l}${S.sort.key===k?(S.sort.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
+      <tbody>${body||`<tr><td colspan="${cols.length}" class="muted">No applications match.</td></tr>`}</tbody>
     </table></div>
-    <p class="muted" style="font-size:12px">${S.token?"Every save is an encrypted commit to":"Read-only. Data is decrypted from"} <code>${esc(STORE_REPO)}/${esc(STORE_PATH)}</code>.</p>`;
-  const q=$("#q"); q.oninput=()=>{ S.q=q.value; const p=q.selectionStart; render(); const n=$("#q"); n.focus(); n.setSelectionRange(p,p); };
-  document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.filter=c.dataset.f;render();});
-  document.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; S.sort={key:k,dir:S.sort.key===k?-S.sort.dir:(k==="id"||k==="company"?1:-1)}; render();});
+    <p class="muted small">${vr.length} of ${R.length} shown. ${S.token?"Every save is an encrypted commit to":"Read-only. Data is decrypted from"} <code>${esc(STORE_REPO)}/${esc(STORE_PATH)}</code>.</p>`;
+}
+
+function render(){
+  $("#btnLock").hidden=false; $("#btnEdit").hidden=false;
+  $("#btnEdit").textContent=S.token?"✏️ Editing on":"Enable editing"; $("#btnEdit").classList.toggle("primary",!S.token);
+  let old=[]; try{ old=JSON.parse(localStorage.getItem(OLD_KEY)||"[]"); }catch{}
+  const t=tab();
+  $("#app").innerHTML = `
+    ${old.length&&!localStorage.getItem("jt_old_imported")?`<div class="banner"><span>Found <b>${old.length}</b> application(s) saved in this browser by the old tracker.</span>
+      <button class="btn primary" id="impOld">Import them</button><button class="btn" id="skipOld">Dismiss</button></div>`:""}
+    <nav class="tabs" role="tablist">
+      <a href="#dashboard" role="tab" aria-selected="${t==="dashboard"}" class="${t==="dashboard"?"on":""}">📊 Dashboard</a>
+      <a href="#applications" role="tab" aria-selected="${t==="applications"}" class="${t==="applications"?"on":""}">📋 Applications <span class="muted">${S.rows.length}</span></a>
+      <span class="sp"></span>
+      <button class="btn primary" id="btnAdd">+ Add application</button>
+      <button class="btn" id="btnReport">Agentur report</button>
+      <button class="btn" id="btnReload" title="Reload from GitHub">↻</button>
+    </nav>
+    ${t==="dashboard"?renderDashboard():renderApps()}`;
+  // shared wiring
   document.querySelectorAll("tbody tr[data-id]").forEach(tr=>tr.onclick=e=>{ if(e.target.closest("[data-stop]")) return; openDrawer(S.rows.find(r=>r.id===tr.dataset.id)); });
   $("#btnAdd").onclick=()=>openDrawer(null);
   $("#btnReport").onclick=openReport;
   $("#btnReload").onclick=async()=>{ await reload(); render(); toast("Reloaded from GitHub"); };
   if($("#impOld")){ $("#impOld").onclick=importOld; $("#skipOld").onclick=()=>{localStorage.setItem("jt_old_imported","1");render();}; }
+  if(t==="dashboard"){
+    drawChart();
+    return;
+  }
+  const q=$("#q"); q.oninput=()=>{ S.q=q.value; const p=q.selectionStart; render(); const n=$("#q"); n.focus(); n.setSelectionRange(p,p); };
+  $("#grp").onchange=e=>{ S.group=e.target.checked; localStorage.setItem("jt_group",S.group?"1":"0"); render(); };
+  if($("#btnFold")) $("#btnFold").onclick=()=>{ if(S.collapsed.size) S.collapsed.clear(); else S.rows.forEach(r=>S.collapsed.add(monthKey(r))); render(); };
+  document.querySelectorAll("tr.grp").forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.m; S.collapsed.has(k)?S.collapsed.delete(k):S.collapsed.add(k); render(); });
+  document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.filter=c.dataset.f;render();});
+  document.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k; S.sort={key:k,dir:S.sort.key===k?-S.sort.dir:(k==="id"||k==="company"?1:-1)}; render();});
 }
+function drawChart(){
+  const host=$("#mchart"); if(!host) return;
+  host.innerHTML=monthChart(S.rows, host.clientWidth);
+  const box=host.querySelector(".chartbox"), tip=box?.querySelector(".tip");
+  box?.querySelectorAll(".mb").forEach(g=>{
+    g.onmouseenter=()=>{ tip.textContent=g.dataset.tip; tip.hidden=false; g.classList.add("hot"); };
+    g.onmousemove=e=>{ const b=box.getBoundingClientRect(); tip.style.left=Math.max(0,Math.min(e.clientX-b.left+12,b.width-tip.offsetWidth-4))+"px"; tip.style.top=(e.clientY-b.top-34)+"px"; };
+    g.onmouseleave=()=>{ tip.hidden=true; g.classList.remove("hot"); };
+  });
+}
+let _rz; window.addEventListener("resize",()=>{ clearTimeout(_rz); _rz=setTimeout(drawChart,120); });
+window.addEventListener("hashchange",()=>{ if(S.key) render(); });
 
 // ---------------------------------------------------------------- edit drawer
 function field(k,label,val,opts={}){
